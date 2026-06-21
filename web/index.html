@@ -1,0 +1,366 @@
+<title>AI Control Plane</title>
+<style>
+:root {
+  --ground: #0B0C0F;
+  --surface: #111318;
+  --surface-2: #191C23;
+  --border: #22252F;
+  --text: #DDD9CE;
+  --text-muted: #5C6070;
+  --text-dim: #2E3038;
+  --accent: #F0A500;
+  --accent-dim: rgba(240,165,0,0.09);
+  --accent-bd: rgba(240,165,0,0.30);
+  --danger: #C04030;
+  --danger-dim: rgba(192,64,48,0.10);
+  --danger-bd: rgba(192,64,48,0.35);
+  --success: #3D8B5C;
+  --success-dim: rgba(61,139,92,0.09);
+  --success-bd: rgba(61,139,92,0.30);
+  --font: ui-monospace,'Cascadia Code','SF Mono','Menlo','Consolas','Courier New',monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--ground);color:var(--text);font-family:var(--font);font-size:13px;line-height:1.5;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+
+/* HEADER */
+.hdr{display:flex;align-items:center;gap:18px;padding:0 18px;height:44px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0}
+.hdr-logo{display:flex;align-items:center;gap:9px;color:var(--accent);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;flex-shrink:0}
+.hdr-sep{width:1px;height:20px;background:var(--border);flex-shrink:0}
+.hdr-chips{display:flex;align-items:center;gap:14px;flex:1}
+.chip{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-muted)}
+.chip strong{font-weight:600;color:var(--text);font-size:12px}
+.pill{padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;letter-spacing:.04em}
+.pill.warn{background:var(--accent);color:var(--ground);animation:pill-pulse 2s infinite}
+.pill.ok{background:var(--surface-2);color:var(--text-muted)}
+@keyframes pill-pulse{0%,100%{box-shadow:0 0 0 0 rgba(240,165,0,.3)}50%{box-shadow:0 0 0 5px rgba(240,165,0,0)}}
+.hdr-clock{margin-left:auto;font-size:11px;color:var(--text-muted);letter-spacing:.08em;flex-shrink:0}
+
+/* LAYOUT */
+.main{display:grid;grid-template-columns:204px 1fr 324px;flex:1;overflow:hidden;min-height:0}
+.panel{display:flex;flex-direction:column;border-right:1px solid var(--border);overflow:hidden;min-height:0}
+.panel:last-child{border-right:none}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:9px 14px;border-bottom:1px solid var(--border);flex-shrink:0;background:var(--surface)}
+.ph-title{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--text-muted)}
+.ph-count{font-size:11px;color:var(--text-muted)}
+.pb{flex:1;overflow-y:auto;min-height:0}
+.pb::-webkit-scrollbar{width:3px}
+.pb::-webkit-scrollbar-thumb{background:var(--border)}
+
+/* AGENTS */
+.ag-row{display:flex;align-items:center;gap:0;padding:9px 14px;border-bottom:1px solid var(--border);cursor:default}
+.ag-row:hover{background:var(--surface)}
+.dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;margin-right:8px;margin-top:1px}
+.dot.on{background:var(--success);animation:pg 2.5s infinite}
+.dot.off{background:var(--text-dim)}
+@keyframes pg{0%,100%{box-shadow:0 0 0 0 rgba(61,139,92,.4)}60%{box-shadow:0 0 0 4px rgba(61,139,92,0)}}
+.ag-info{flex:1;min-width:0}
+.ag-name{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ag-policy{font-size:10px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ag-btn{font-family:var(--font);font-size:10px;color:var(--text-muted);background:none;border:1px solid var(--border);border-radius:2px;padding:2px 6px;cursor:pointer;flex-shrink:0;margin-left:6px;transition:color .12s,border-color .12s}
+.ag-btn:hover{color:var(--accent);border-color:var(--accent-bd)}
+.add-btn{display:block;margin:12px 14px;padding:8px;background:none;border:1px dashed var(--border);border-radius:3px;color:var(--text-muted);font-family:var(--font);font-size:11px;cursor:pointer;text-align:center;transition:color .12s,border-color .12s;letter-spacing:.04em;width:calc(100% - 28px)}
+.add-btn:hover{color:var(--accent);border-color:var(--accent-bd)}
+
+/* TIMELINE */
+.tl-entry{padding:11px 14px;border-bottom:1px solid var(--border);border-left:2px solid transparent;transition:border-left-color .25s}
+.tl-entry.s-pending{border-left-color:var(--accent)}
+.tl-entry.s-approved{border-left-color:var(--success)}
+.tl-entry.s-completed{border-left-color:var(--text-dim)}
+.tl-entry.s-denied,.tl-entry.s-failed{border-left-color:var(--danger)}
+.tl-entry.fresh{animation:tl-in .3s ease-out}
+@keyframes tl-in{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:translateX(0)}}
+.tl-meta{display:flex;align-items:center;gap:8px;margin-bottom:3px}
+.tl-time{font-size:10px;color:var(--text-muted);letter-spacing:.04em}
+.tl-ag{font-size:10px;color:var(--text-muted)}
+.tl-tool{font-size:13px;color:var(--text);margin-bottom:5px}
+.tl-tool .mth{color:var(--text-muted);margin-right:5px;font-size:11px}
+.tl-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:2px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.badge.pending{background:var(--accent-dim);color:var(--accent);animation:blink 1.8s infinite}
+.badge.approved{background:var(--success-dim);color:var(--success)}
+.badge.completed{background:rgba(255,255,255,.04);color:var(--text-muted)}
+.badge.denied,.badge.failed{background:var(--danger-dim);color:var(--danger)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.55}}
+.tl-by,.tl-bl{font-size:10px;color:var(--text-muted)}
+
+/* APPROVAL QUEUE */
+.apq{flex:1;overflow-y:auto;min-height:0;padding:8px;display:flex;flex-direction:column;gap:8px}
+.apq::-webkit-scrollbar{width:3px}
+.apq::-webkit-scrollbar-thumb{background:var(--border)}
+.ac{border:1px solid var(--border);border-radius:4px;background:var(--surface);overflow:hidden;transition:opacity .3s,transform .3s}
+.ac.bl-HIGH{border-color:var(--danger-bd)}
+.ac.bl-MEDIUM{border-color:var(--accent-bd)}
+.ac.bl-LOW{border-color:var(--success-bd)}
+.ac.resolving{opacity:0;transform:translateX(16px);pointer-events:none}
+.ac-hdr{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-bottom:1px solid var(--border)}
+.ac-ag{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-muted)}
+.ac-el{font-size:10px;color:var(--text-muted)}
+.ac-body{padding:10px}
+.ac-tool{font-size:14px;color:var(--text);margin-bottom:7px}
+.bl-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:2px;font-size:10px;font-weight:700;letter-spacing:.07em;margin-bottom:8px}
+.bl-badge.HIGH{background:var(--danger-dim);color:var(--danger)}
+.bl-badge.MEDIUM{background:var(--accent-dim);color:var(--accent)}
+.bl-badge.LOW{background:var(--success-dim);color:var(--success)}
+.bl-badge.UNKNOWN{background:rgba(255,255,255,.04);color:var(--text-muted)}
+.ac-args{font-size:10px;color:var(--text-muted);background:var(--surface-2);border-radius:3px;padding:6px 8px;margin-bottom:10px;max-height:72px;overflow-y:auto;white-space:pre;line-height:1.6}
+.ac-btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.abtn{padding:7px 0;border-radius:3px;font-family:var(--font);font-size:11px;font-weight:700;letter-spacing:.06em;cursor:pointer;border:1px solid;transition:background .15s,transform .1s}
+.abtn:active{transform:scale(.97)}
+.abtn.apr{background:var(--success-dim);color:var(--success);border-color:var(--success-bd)}
+.abtn.apr:hover{background:rgba(61,139,92,.18)}
+.abtn.dny{background:var(--danger-dim);color:var(--danger);border-color:var(--danger-bd)}
+.abtn.dny:hover{background:rgba(192,64,48,.18)}
+.apq-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text-dim);font-size:11px;gap:6px;text-align:center;padding:20px;line-height:1.8}
+.apq-empty-icon{font-size:22px;color:var(--border)}
+
+/* STATS */
+.stats{border-top:1px solid var(--border);padding:12px 14px;flex-shrink:0;background:var(--surface)}
+.stats-lbl{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px}
+.srow{display:flex;justify-content:space-between;padding:3px 0;font-size:11px}
+.srow+.srow{border-top:1px solid var(--border)}
+.sl{color:var(--text-muted)}
+.sv{color:var(--text)}
+.sv.a{color:var(--accent)}
+.sv.s{color:var(--success)}
+.sv.d{color:var(--danger)}
+
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media(max-width:860px){.main{grid-template-columns:1fr;overflow-y:auto}body{overflow:auto;height:auto}.panel{min-height:280px}}
+</style>
+
+<header class="hdr">
+  <div class="hdr-logo"><canvas id="logo" width="18" height="18"></canvas>AI Control Plane</div>
+  <div class="hdr-sep"></div>
+  <div class="hdr-chips">
+    <div class="chip"><strong id="h-agents">0</strong>&nbsp;agents</div>
+    <div class="chip"><strong id="h-active">0</strong>&nbsp;active</div>
+    <span class="pill ok" id="h-pending">0 pending</span>
+  </div>
+  <div class="hdr-clock" id="clock"></div>
+</header>
+
+<div class="main">
+  <!-- Agents -->
+  <div class="panel">
+    <div class="ph"><span class="ph-title">Agents</span><span class="ph-count" id="ag-count">0</span></div>
+    <div class="pb" id="ag-list"></div>
+  </div>
+
+  <!-- Timeline -->
+  <div class="panel">
+    <div class="ph"><span class="ph-title">Action Timeline</span><span class="ph-count" id="tl-count">0 events</span></div>
+    <div class="pb" id="timeline"></div>
+  </div>
+
+  <!-- Approvals + Stats -->
+  <div class="panel">
+    <div class="ph"><span class="ph-title">Pending Approval</span><span class="ph-count" id="ap-count">0</span></div>
+    <div class="apq" id="apq"></div>
+    <div class="stats">
+      <div class="stats-lbl">Activity · Today</div>
+      <div class="srow"><span class="sl">Total actions</span><span class="sv a" id="st-tot">—</span></div>
+      <div class="srow"><span class="sl">Approved</span><span class="sv s" id="st-apr">—</span></div>
+      <div class="srow"><span class="sl">Denied</span><span class="sv d" id="st-dny">—</span></div>
+      <div class="srow"><span class="sl">Auto-allowed</span><span class="sv" id="st-aut">—</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const T = Date.now();
+
+const state = {
+  agents: [
+    {id:'a1',name:'aws-devops-agent', status:'active', policy:'prod-strict'},
+    {id:'a2',name:'kubiya-ops',        status:'paused', policy:'default'},
+    {id:'a3',name:'wildmoose-sre',     status:'active', policy:'staging-permissive'},
+  ],
+  actions: [
+    {id:'c1',agentId:'a1',agentName:'aws-devops-agent',tool:'restart_pod',
+     args:{pod:'api-deployment-7d9f8b',namespace:'production'},
+     status:'pending',decision:'require_approval',blast:'MEDIUM — service interruption possible',at:T-95000},
+    {id:'c2',agentId:'a3',agentName:'wildmoose-sre',tool:'delete_namespace',
+     args:{namespace:'production',cascade:true,confirm:'yes'},
+     status:'pending',decision:'require_approval',blast:'HIGH — destructive operation, data may be permanently lost',at:T-187000},
+    {id:'c3',agentId:'a1',agentName:'aws-devops-agent',tool:'scale_deployment',
+     args:{deployment:'worker-pool',replicas:5,namespace:'production'},
+     status:'approved',decision:'require_approval',blast:'MEDIUM — configuration change with potential downtime',at:T-422000,by:'@alice'},
+    {id:'c4',agentId:'a2',agentName:'kubiya-ops',tool:'list_pods',
+     args:{namespace:'all',selector:'app=api'},
+     status:'completed',decision:'allow',blast:'LOW — read-only, no state change',at:T-601000},
+    {id:'c5',agentId:'a3',agentName:'wildmoose-sre',tool:'apply_configmap',
+     args:{name:'app-config',namespace:'production',data:{LOG_LEVEL:'debug',TRACE:'1'}},
+     status:'denied',decision:'deny',blast:'MEDIUM — configuration change with potential downtime',at:T-905000,by:'policy'},
+    {id:'c6',agentId:'a1',agentName:'aws-devops-agent',tool:'describe_service',
+     args:{name:'api-service',namespace:'production'},
+     status:'completed',decision:'allow',blast:'LOW — read-only, no state change',at:T-1203000},
+    {id:'c7',agentId:'a1',agentName:'aws-devops-agent',tool:'create_namespace',
+     args:{name:'canary-v2',labels:{env:'staging',team:'platform'}},
+     status:'approved',decision:'require_approval',blast:'MEDIUM — new resource creation, incurs cost',at:T-1805000,by:'@bob'},
+    {id:'c8',agentId:'a3',agentName:'wildmoose-sre',tool:'get_node_metrics',
+     args:{node:'ip-10-0-1-42',duration:'1h'},
+     status:'completed',decision:'allow',blast:'LOW — read-only, no state change',at:T-2401000},
+  ]
+};
+
+function blastLvl(s){
+  if(!s) return 'UNKNOWN';
+  const u=s.toUpperCase();
+  if(u.startsWith('HIGH')) return 'HIGH';
+  if(u.startsWith('MEDIUM')) return 'MEDIUM';
+  if(u.startsWith('LOW')) return 'LOW';
+  return 'UNKNOWN';
+}
+function blastIcon(l){return{HIGH:'▲',MEDIUM:'●',LOW:'▼',UNKNOWN:'?'}[l]||'?'}
+function elapsed(ts){
+  const d=Math.floor((Date.now()-ts)/1000);
+  if(d<60) return d+'s ago';
+  const m=Math.floor(d/60);
+  if(m<60) return m+'m ago';
+  return Math.floor(m/60)+'h ago';
+}
+function fmtTime(ts){
+  const d=new Date(ts);
+  return [d.getHours(),d.getMinutes(),d.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':');
+}
+function esc(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function statusLabel(s){
+  return{pending:'● pending',approved:'✓ approved',completed:'○ completed',denied:'✗ denied',failed:'! failed'}[s]||s;
+}
+
+function drawLogo(){
+  const c=document.getElementById('logo');
+  const ctx=c.getContext('2d');
+  ctx.strokeStyle='#F0A500';ctx.lineWidth=1.5;ctx.lineJoin='round';
+  const cx=9,cy=9,r=7;
+  ctx.beginPath();
+  for(let i=0;i<8;i++){const a=(i*Math.PI/4)-Math.PI/8;ctx.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a))}
+  ctx.closePath();ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx,cy-3);ctx.lineTo(cx+3,cy);ctx.lineTo(cx,cy+3);ctx.lineTo(cx-3,cy);ctx.closePath();ctx.stroke();
+}
+
+function updateClock(){
+  document.getElementById('clock').textContent=new Date().toISOString().replace('T',' ').substring(0,19)+' UTC';
+}
+
+function renderAgents(){
+  const active=state.agents.filter(a=>a.status==='active').length;
+  document.getElementById('ag-count').textContent=state.agents.length;
+  document.getElementById('h-agents').textContent=state.agents.length;
+  document.getElementById('h-active').textContent=active;
+  document.getElementById('ag-list').innerHTML=state.agents.map(ag=>`
+    <div class="ag-row">
+      <span class="dot ${ag.status==='active'?'on':'off'}"></span>
+      <div class="ag-info">
+        <div class="ag-name">${esc(ag.name)}</div>
+        <div class="ag-policy">${esc(ag.policy)}</div>
+      </div>
+      <button class="ag-btn" onclick="toggleAgent('${ag.id}')" aria-label="${ag.status==='active'?'Pause':'Resume'} ${esc(ag.name)}">
+        ${ag.status==='active'?'⏸':'▶'}
+      </button>
+    </div>`).join('')+`<button class="add-btn" onclick="alert('POST /api/agents\\n\\nRegister a new agent with its MCP endpoint and policy.')">+ Register agent</button>`;
+}
+
+function renderTimeline(){
+  document.getElementById('tl-count').textContent=state.actions.length+' events';
+  document.getElementById('timeline').innerHTML=[...state.actions]
+    .sort((a,b)=>b.at-a.at)
+    .map(act=>{
+      const lvl=blastLvl(act.blast);
+      const by=act.by?`<span class="tl-by">· ${esc(act.by)}</span>`:'';
+      return `<div class="tl-entry s-${act.status}" id="tl-${act.id}">
+        <div class="tl-meta"><span class="tl-time">${fmtTime(act.at)}</span><span class="tl-ag">${esc(act.agentName)}</span></div>
+        <div class="tl-tool"><span class="mth">tools/call</span>${esc(act.tool)}</div>
+        <div class="tl-foot">
+          <span class="badge ${act.status}">${statusLabel(act.status)}</span>
+          ${by}
+          <span class="tl-bl">· ${blastIcon(lvl)} ${lvl}</span>
+        </div>
+      </div>`;
+    }).join('');
+}
+
+function renderApprovals(){
+  const pending=state.actions.filter(a=>a.status==='pending');
+  document.getElementById('ap-count').textContent=pending.length;
+  const pill=document.getElementById('h-pending');
+  pill.textContent=pending.length+' pending';
+  pill.className='pill '+(pending.length>0?'warn':'ok');
+
+  const apq=document.getElementById('apq');
+  if(pending.length===0){
+    apq.innerHTML=`<div class="apq-empty"><div class="apq-empty-icon">◎</div><div>No pending approvals</div><div style="font-size:10px;color:var(--text-dim);margin-top:2px">All agents running within policy</div></div>`;
+    return;
+  }
+  apq.innerHTML=[...pending].sort((a,b)=>a.at-b.at).map(act=>{
+    const lvl=blastLvl(act.blast);
+    const ag=state.agents.find(a=>a.id===act.agentId);
+    return `<div class="ac bl-${lvl}" id="card-${act.id}">
+      <div class="ac-hdr">
+        <div class="ac-ag"><span class="dot ${ag&&ag.status==='active'?'on':'off'}" style="width:5px;height:5px;display:inline-block"></span>${esc(act.agentName)}</div>
+        <span class="ac-el">${elapsed(act.at)}</span>
+      </div>
+      <div class="ac-body">
+        <div class="ac-tool">${esc(act.tool)}</div>
+        <div class="bl-badge ${lvl}">${blastIcon(lvl)} ${lvl}</div>
+        <pre class="ac-args">${esc(JSON.stringify(act.args,null,2))}</pre>
+        <div class="ac-btns">
+          <button class="abtn apr" onclick="resolve('${act.id}',true)"  aria-label="Approve ${esc(act.tool)}">✓ Approve</button>
+          <button class="abtn dny" onclick="resolve('${act.id}',false)" aria-label="Deny ${esc(act.tool)}">✗ Deny</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderStats(){
+  document.getElementById('st-tot').textContent=state.actions.length;
+  document.getElementById('st-apr').textContent=state.actions.filter(a=>a.status==='approved').length;
+  document.getElementById('st-dny').textContent=state.actions.filter(a=>a.status==='denied').length;
+  document.getElementById('st-aut').textContent=state.actions.filter(a=>a.status==='completed'&&a.decision==='allow').length;
+}
+
+function resolve(id,approved){
+  const card=document.getElementById('card-'+id);
+  if(card) card.classList.add('resolving');
+  setTimeout(()=>{
+    const act=state.actions.find(a=>a.id===id);
+    if(!act) return;
+    act.status=approved?'approved':'denied';
+    act.by=approved?'@you':'@you';
+    const entry=document.getElementById('tl-'+id);
+    if(entry){
+      entry.className='tl-entry s-'+act.status+' fresh';
+      const b=entry.querySelector('.badge');
+      if(b){b.className='badge '+act.status;b.textContent=statusLabel(act.status)}
+    }
+    renderApprovals();
+    renderStats();
+  },320);
+}
+
+function toggleAgent(id){
+  const ag=state.agents.find(a=>a.id===id);
+  if(!ag) return;
+  ag.status=ag.status==='active'?'paused':'active';
+  renderAgents();
+}
+
+drawLogo();
+renderAgents();
+renderTimeline();
+renderApprovals();
+renderStats();
+updateClock();
+setInterval(updateClock,1000);
+setInterval(()=>{
+  state.actions.filter(a=>a.status==='pending').forEach(act=>{
+    const el=document.querySelector('#card-'+act.id+' .ac-el');
+    if(el) el.textContent=elapsed(act.at);
+  });
+},10000);
+</script>
